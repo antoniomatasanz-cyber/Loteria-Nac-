@@ -1,0 +1,42 @@
+name: Actualizar Sorteos Loteria Nacional
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/actualizar_datos.yml"
+      - "scripts/actualizar_loteria.py"
+  schedule:
+    - cron: '30 21 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependencias Python
+        run: pip install beautifulsoup4
+
+      - name: Ejecutar actualizacion
+        run: python scripts/actualizar_loteria.py
+
+      - name: Guardar cambios en GitHub
+        run: |
+          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          if ! git diff --quiet -- historial_loteria.json; then
+            git add historial_loteria.json
+            git commit -m "Actualizacion diaria sorteo Loteria Nacional"
+            git push
+          fi

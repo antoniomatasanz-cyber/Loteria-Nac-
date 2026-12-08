@@ -1,0 +1,38 @@
+name: loteria_nac
+description: Generador y estadisticas de Loteria Nacional del Estado
+publish_to: 'none'
+version: 1.0.4+5
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  crypto: ^3.0.6
+  http: ^1.2.1
+  shared_preferences: ^2.3.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_launcher_icons: ^0.13.1
+  flutter_native_splash: ^2.4.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logo.png
+    - assets/app_icon.png
+    - historial_loteria.json
+
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: false
+  image_path: "assets/app_icon.png"
+
+flutter_native_splash:
+  color: "#1B5E20"
+  image: "assets/app_icon.png"
+  android: true
+  ios: false

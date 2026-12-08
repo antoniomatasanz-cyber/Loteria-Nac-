@@ -1,0 +1,32 @@
+name: Crear y Compilar App Loteria Nacional
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+      - name: Compilar APK Loteria Nacional
+        run: |
+          flutter create . --project-name loteria_nac --platforms=android
+          flutter pub get
+          flutter test
+          dart run flutter_launcher_icons
+          dart run flutter_native_splash:create
+          flutter build apk --release
+      - name: Subir APK generado
+        uses: actions/upload-artifact@v4
+        with:
+          name: Loteria-Nac-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
