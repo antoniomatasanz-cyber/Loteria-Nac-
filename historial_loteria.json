@@ -1,40 +1,5 @@
 [
   {
-    "fecha": "2026-12-22",
-    "numero": "05469",
-    "tipo": "Sorteo Extraordinario de Navidad",
-    "serie": "032",
-    "fraccion": "05"
-  },
-  {
-    "fecha": "2026-12-19",
-    "numero": "42289",
-    "tipo": "Sorteo de Sábado",
-    "serie": "128",
-    "fraccion": "02"
-  },
-  {
-    "fecha": "2026-12-17",
-    "numero": "37059",
-    "tipo": "Sorteo de Jueves",
-    "serie": "047",
-    "fraccion": "01"
-  },
-  {
-    "fecha": "2026-12-12",
-    "numero": "18432",
-    "tipo": "Sorteo de Sábado",
-    "serie": "012",
-    "fraccion": "03"
-  },
-  {
-    "fecha": "2026-12-10",
-    "numero": "90123",
-    "tipo": "Sorteo de Jueves",
-    "serie": "015",
-    "fraccion": "04"
-  },
-  {
     "fecha": "2026-12-05",
     "numero": "65432",
     "tipo": "Sorteo de Sábado",

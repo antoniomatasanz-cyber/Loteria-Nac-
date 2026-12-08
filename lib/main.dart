@@ -186,9 +186,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   List<String> combinacionesGuardadas = [];
 
   List<Sorteo> historial = [
-    Sorteo(DateTime(2026, 12, 22), '05469', tipo: 'Sorteo Extraordinario de Navidad', serie: '032', fraccion: '05'),
-    Sorteo(DateTime(2026, 12, 19), '42289', tipo: 'Sorteo de Sábado', serie: '128'),
-    Sorteo(DateTime(2026, 12, 17), '37059', tipo: 'Sorteo de Jueves', serie: '047'),
+    Sorteo(DateTime(2026, 12, 05), '65432', tipo: 'Sorteo de Sábado', serie: '088', fraccion: '01'),
+    Sorteo(DateTime(2026, 12, 03), '11223', tipo: 'Sorteo de Jueves', serie: '020', fraccion: '02'),
     Sorteo(
       DateTime(2026, 11, 28),
       '94343',
