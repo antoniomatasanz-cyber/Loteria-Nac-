@@ -19,19 +19,20 @@ class LoteriaNacApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF1B5E20),
-          primary: const Color(0xFF1B5E20),
+          seedColor: const Color(0xFF0B2545),
+          primary: const Color(0xFF0B2545),
           secondary: const Color(0xFFFFB300),
         ),
         useMaterial3: true,
       ),
-      home: const PresentacionScreen(),
+      home: const HomeScreen(),
     );
   }
 }
 
 class PresentacionScreen extends StatefulWidget {
-  const PresentacionScreen({super.key});
+  final VoidCallback? onCompletado;
+  const PresentacionScreen({super.key, this.onCompletado});
 
   @override
   State<PresentacionScreen> createState() => _PresentacionScreenState();
@@ -41,11 +42,15 @@ class _PresentacionScreenState extends State<PresentacionScreen> {
   @override
   void initState() {
     super.initState();
-    Future<void>.delayed(const Duration(seconds: 2), () {
+    Future<void>.delayed(const Duration(seconds: 2, milliseconds: 500), () {
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
-      );
+      if (widget.onCompletado != null) {
+        widget.onCompletado!();
+      } else {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
+        );
+      }
     });
   }
 
@@ -58,27 +63,65 @@ class _PresentacionScreenState extends State<PresentacionScreen> {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF2E7D32), Color(0xFF0D3B20)],
+            colors: [Color(0xFF0B2545), Color(0xFF021024)],
           ),
         ),
         child: SafeArea(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(32),
-                child: Image.asset(
-                  'assets/app_icon.png',
-                  width: 156,
-                  height: 156,
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xFFFFB300), width: 3),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFFFFB300).withValues(alpha: 0.4),
+                      blurRadius: 24,
+                      spreadRadius: 4,
+                    ),
+                  ],
+                ),
+                child: ClipOval(
+                  child: Image.asset(
+                    'assets/app_icon.png',
+                    width: 130,
+                    height: 130,
+                  ),
                 ),
               ),
               const SizedBox(height: 24),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFB300),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.verified_user, size: 16, color: Color(0xFF0B2545)),
+                    SizedBox(width: 6),
+                    Text(
+                      'ACCESO VERIFICADO',
+                      style: TextStyle(
+                        color: Color(0xFF0B2545),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
               const Text(
                 'LOTERÍA NACIONAL',
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 30,
+                  fontSize: 28,
                   fontWeight: FontWeight.w900,
                   letterSpacing: 3,
                 ),
@@ -89,7 +132,7 @@ class _PresentacionScreenState extends State<PresentacionScreen> {
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.white70, fontSize: 16),
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 32),
               const CircularProgressIndicator(
                 color: Color(0xFFFFB300),
                 strokeWidth: 3,
@@ -138,8 +181,10 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
-  static const String urlDatosNube =
-      'https://raw.githubusercontent.com/antoniomatasanz-cyber/Loteria-Nac/main/historial_loteria.json';
+  static const List<String> urlsDatosNube = [
+    'https://raw.githubusercontent.com/antoniomatasanz-cyber/Loteria-Nac/main/historial_loteria.json',
+    'https://cdn.jsdelivr.net/gh/antoniomatasanz-cyber/Loteria-Nac@main/historial_loteria.json',
+  ];
   static const String _pinCredentialKey = 'loteria_nac_pin_credential';
   static const String _combinacionesKey = 'loteria_nac_combinaciones_guardadas';
   static const int _maxCombinacionesGuardadas = 100;
@@ -177,6 +222,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _confirmandoPin = false;
   bool _procesandoPin = false;
   bool _desbloqueado = false;
+  bool _mostrarPresentacion = false;
   String? _pinSalt;
   String? _pinHash;
   String? _pinPendiente;
@@ -330,6 +376,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           _confirmandoPin = false;
           _pinPendiente = null;
           _desbloqueado = true;
+          _mostrarPresentacion = true;
           _pinController.clear();
         });
       } else if (_pinSalt != null &&
@@ -337,6 +384,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           _hashPin(pin, _pinSalt!) == _pinHash) {
         setState(() {
           _desbloqueado = true;
+          _mostrarPresentacion = true;
           _pinController.clear();
         });
       } else {
@@ -405,43 +453,45 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> cargarDatos() async {
     setState(() => cargando = true);
-    try {
-      final response = await http
-          .get(Uri.parse(urlDatosNube))
-          .timeout(const Duration(seconds: 8));
-      if (response.statusCode != 200) {
-        throw StateError('El servidor respondió ${response.statusCode}.');
+    for (final url in urlsDatosNube) {
+      try {
+        final response = await http
+            .get(Uri.parse(url))
+            .timeout(const Duration(seconds: 8));
+        if (response.statusCode == 200) {
+          final sorteos = _decodificarHistorial(response.body);
+          if (!mounted) return;
+          setState(() {
+            historial = sorteos;
+            enLinea = true;
+            cargando = false;
+          });
+          return;
+        }
+      } catch (_) {
+        // Continuar intentando con la siguiente fuente en la nube
       }
-      final sorteos = _decodificarHistorial(response.body);
+    }
+    try {
+      final contenido = await rootBundle.loadString('historial_loteria.json');
+      final sorteos = _decodificarHistorial(contenido);
       if (!mounted) return;
       setState(() {
         historial = sorteos;
-        enLinea = true;
+        enLinea = false;
         cargando = false;
       });
-      return;
-    } catch (_) {
-      try {
-        final contenido = await rootBundle.loadString('historial_loteria.json');
-        final sorteos = _decodificarHistorial(contenido);
-        if (!mounted) return;
-        setState(() {
-          historial = sorteos;
-          enLinea = false;
-          cargando = false;
-        });
-      } catch (errorLocal) {
-        if (!mounted) return;
-        setState(() {
-          enLinea = false;
-          cargando = false;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('No se pudieron cargar los resultados: $errorLocal'),
-          ),
-        );
-      }
+    } catch (errorLocal) {
+      if (!mounted) return;
+      setState(() {
+        enLinea = false;
+        cargando = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('No se pudieron cargar los resultados: $errorLocal'),
+        ),
+      );
     }
   }
 
@@ -546,7 +596,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       final stat = stats[index];
                       return ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: const Color(0xFF1B5E20),
+                          backgroundColor: const Color(0xFF0B2545),
                           foregroundColor: Colors.white,
                           child: Text('${stat.key}'),
                         ),
@@ -684,7 +734,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               ),
                             ),
                             if (sorteo.serie.isNotEmpty)
-                              Text('Serie ${sorteo.serie}' + (sorteo.fraccion.isNotEmpty ? ' - Frac ${sorteo.fraccion}' : '')),
+                              Text('Serie ${sorteo.serie}${sorteo.fraccion.isNotEmpty ? ' - Frac ${sorteo.fraccion}' : ''}'),
                           ],
                         ),
                       );
@@ -783,7 +833,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 icon: const Icon(Icons.casino),
                 label: const Text('GENERAR'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1B5E20),
+                  backgroundColor: const Color(0xFF0B2545),
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 24,
@@ -832,6 +882,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (!_desbloqueado) {
       return _buildPantallaPin();
     }
+    if (_mostrarPresentacion) {
+      return PresentacionScreen(
+        onCompletado: () {
+          if (!mounted) return;
+          setState(() => _mostrarPresentacion = false);
+        },
+      );
+    }
 
     final stats = obtenerEstadisticas();
     final numeroActual = digitos.join();
@@ -841,7 +899,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Lotería Nacional'),
-        backgroundColor: const Color(0xFF1B5E20),
+        backgroundColor: const Color(0xFF0B2545),
         foregroundColor: Colors.white,
         actions: [
           IconButton(
@@ -903,88 +961,185 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         : 'Introduce tu PIN';
     final mensaje = _necesitaCrearPin
         ? 'Elige un PIN de 4 cifras. Se guardará solo en este móvil.'
-        : 'Introduce tu PIN para continuar.';
+        : 'Introduce tu PIN de seguridad para acceder a la Lotería Nacional.';
 
     return Scaffold(
+      backgroundColor: const Color(0xFFF4F6F4),
       appBar: AppBar(
         title: const Text('Lotería Nacional'),
-        backgroundColor: const Color(0xFF1B5E20),
+        centerTitle: true,
+        backgroundColor: const Color(0xFF0B2545),
         foregroundColor: Colors.white,
+        elevation: 0,
       ),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 360),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.lock_outline,
-                  size: 56,
-                  color: Color(0xFF1B5E20),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  titulo,
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(mensaje, textAlign: TextAlign.center),
-                if (_necesitaCrearPin)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 8),
-                    child: Text(
-                      'No se puede recuperar si lo olvidas.',
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: Card(
+              elevation: 6,
+              shadowColor: Colors.black26,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF0B2545), Color(0xFF021024)],
+                        ),
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF0B2545).withValues(alpha: 0.3),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                        border: Border.all(color: const Color(0xFFFFB300), width: 2),
+                      ),
+                      child: ClipOval(
+                        child: Image.asset(
+                          'assets/app_icon.png',
+                          width: 80,
+                          height: 80,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.lock_outline,
+                          size: 24,
+                          color: Color(0xFF0B2545),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            titulo,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF0B2545),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      mensaje,
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12),
+                      style: const TextStyle(color: Colors.black87, fontSize: 14),
                     ),
-                  ),
-                const SizedBox(height: 20),
-                TextField(
-                  controller: _pinController,
-                  autofocus: true,
-                  obscureText: true,
-                  keyboardType: TextInputType.number,
-                  textInputAction: TextInputAction.done,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(4),
+                    if (_necesitaCrearPin)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 6),
+                        child: Text(
+                          'No se puede recuperar si lo olvidas.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12, color: Colors.redAccent),
+                        ),
+                      ),
+                    const SizedBox(height: 24),
+                    TextField(
+                      controller: _pinController,
+                      autofocus: true,
+                      obscureText: true,
+                      keyboardType: TextInputType.number,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 24,
+                        letterSpacing: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      textInputAction: TextInputAction.done,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(4),
+                      ],
+                      onSubmitted: (_) => _procesarPin(),
+                      decoration: InputDecoration(
+                        labelText: 'PIN (4 cifras)',
+                        alignLabelWithHint: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 16,
+                          horizontal: 20,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: const BorderSide(
+                            color: Color(0xFF0B2545),
+                            width: 2,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (_errorPin != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        _errorPin!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: ElevatedButton.icon(
+                        onPressed: _procesandoPin ? null : _procesarPin,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF0B2545),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          elevation: 2,
+                        ),
+                        icon: _procesandoPin
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.arrow_forward),
+                        label: Text(
+                          _procesandoPin
+                              ? 'PROCESANDO...'
+                              : (_necesitaCrearPin
+                                  ? (_confirmandoPin ? 'CONFIRMAR PIN' : 'GUARDAR PIN')
+                                  : 'CONTINUAR'),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 1,
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
-                  onSubmitted: (_) => _procesarPin(),
-                  decoration: const InputDecoration(
-                    labelText: 'PIN de 4 cifras',
-                    border: OutlineInputBorder(),
-                  ),
                 ),
-                if (_errorPin != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    _errorPin!,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: _procesandoPin ? null : _procesarPin,
-                    child: _procesandoPin
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('CONTINUAR'),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
