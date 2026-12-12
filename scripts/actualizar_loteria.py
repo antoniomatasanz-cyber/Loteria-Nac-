@@ -33,7 +33,7 @@ FUENTES_HTML = [
 FUENTES_CDN = [
     {
         "nombre": "Réplica CDN jsDelivr",
-        "url": "https://cdn.jsdelivr.net/gh/antoniomatasanz-cyber/Loteria-Nac@main/historial_loteria.json"
+        "url": "https://cdn.jsdelivr.net/gh/antoniomatasanz-cyber/Loteria-Nac-@main/historial_loteria.json"
     }
 ]
 
@@ -108,11 +108,11 @@ def obtener_ultimos_resultados():
             with urllib.request.urlopen(req, timeout=10) as resp:
                 data = json.loads(resp.read().decode('utf-8'))
                 sorteos = []
-                if isinstance(data, list):
-                    for elem in data:
-                        sorteo = normalizar_sorteo(elem)
-                        if sorteo:
-                            sorteos.append(sorteo)
+                elementos = data if isinstance(data, list) else [data] if isinstance(data, dict) else []
+                for elem in elementos:
+                    sorteo = normalizar_sorteo(elem)
+                    if sorteo:
+                        sorteos.append(sorteo)
                 if sorteos:
                     print(f"Éxito al obtener {len(sorteos)} sorteos desde {fuente['nombre']}")
                     return sorteos
@@ -141,11 +141,11 @@ def obtener_ultimos_resultados():
             with urllib.request.urlopen(req, timeout=10) as resp:
                 data = json.loads(resp.read().decode('utf-8'))
                 sorteos = []
-                if isinstance(data, list):
-                    for elem in data:
-                        sorteo = normalizar_sorteo(elem)
-                        if sorteo:
-                            sorteos.append(sorteo)
+                elementos = data if isinstance(data, list) else [data] if isinstance(data, dict) else []
+                for elem in elementos:
+                    sorteo = normalizar_sorteo(elem)
+                    if sorteo:
+                        sorteos.append(sorteo)
                 if sorteos:
                     print(f"Éxito al obtener {len(sorteos)} sorteos desde CDN {fuente['nombre']}")
                     return sorteos

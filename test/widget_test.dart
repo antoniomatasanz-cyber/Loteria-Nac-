@@ -2,51 +2,225 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:loteria_nac/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _FakeAssetBundle extends CachingAssetBundle {
+  final String jsonContent;
+
+  _FakeAssetBundle(this.jsonContent);
+
+  @override
+  Future<ByteData> load(String key) async {
+    final bytes = Uint8List.fromList(utf8.encode(jsonContent));
+    return ByteData.sublistView(bytes);
+  }
+
+  @override
+  Future<String> loadString(String key, {bool cache = true}) async {
+    return jsonContent;
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
+  const localHistoryJson = '''
+[
+  {"fecha": "2026-12-05", "numero": "65432", "tipo": "Sorteo de Sábado", "serie": "088", "fraccion": "01"},
+  {"fecha": "2026-12-03", "numero": "11223", "tipo": "Sorteo de Jueves", "serie": "020", "fraccion": "02"},
+  {"fecha": "2026-11-28", "numero": "94343", "tipo": "Sorteo de Sábado", "serie": "050", "fraccion": "03"},
+  {"fecha": "2026-10-15", "numero": "42289", "tipo": "Sorteo de Jueves", "serie": "010", "fraccion": "01"}
+]
+''';
+
+  void setupValidPin() {
     const sal = 'test-salt';
     final hash = sha256.convert(utf8.encode('$sal:1234')).toString();
     SharedPreferences.setMockInitialValues({
-      'loteria_nac_pin_credential': '$sal:$hash',
+      SeguridadService.pinCredentialKey: '$sal:$hash',
+    });
+  }
+
+  group('LoteriaService', () {
+    test('acepta respuesta de objeto único SELAE y conserva histórico', () async {
+      final client = MockClient((request) async {
+        if (request.url.host.contains('loteriasyapuestas.es')) {
+          return http.Response(
+            json.encode({
+              'fecha_sorteo': '2026-12-10',
+              'primer_premio': '55555',
+              'nombre_sorteo': 'Sorteo de Jueves',
+            }),
+            200,
+          );
+        }
+        return http.Response(localHistoryJson, 200);
+      });
+
+      final service = LoteriaService(
+        client: client,
+        bundle: _FakeAssetBundle(localHistoryJson),
+      );
+      final resultado = await service.cargarDatos();
+
+      expect(resultado.enLinea, isTrue);
+      expect(resultado.coincidenDatos, isTrue);
+      expect(resultado.sorteos.length, 5);
+      expect(resultado.sorteos.first.numero, '55555');
+      expect(resultado.sorteos.any((s) => s.numero == '94343'), isTrue);
+    });
+
+    test('detecta discrepancia cuando un número online difiere del local', () async {
+      final client = MockClient((request) async {
+        if (request.url.host.contains('loteriasyapuestas.es')) {
+          return http.Response(
+            json.encode({
+              'fecha_sorteo': '2026-12-05',
+              'primer_premio': '99999',
+              'nombre_sorteo': 'Sorteo de Sábado',
+            }),
+            200,
+          );
+        }
+        return http.Response('Not found', 404);
+      });
+
+      final service = LoteriaService(
+        client: client,
+        bundle: _FakeAssetBundle(localHistoryJson),
+      );
+      final resultado = await service.cargarDatos();
+
+      expect(resultado.coincidenDatos, isFalse);
+      expect(resultado.estadoCotejo, contains('Variación detectada'));
+    });
+
+    test('calcularEstadisticas toma el sorteo más reciente como referencia', () {
+      final service = LoteriaService(bundle: _FakeAssetBundle(localHistoryJson));
+      final sorteos = service.decodificarHistorial(localHistoryJson);
+      final stats7Dias = LoteriaService.calcularEstadisticas(sorteos, 7);
+
+      final conteoDigito2 = stats7Dias.firstWhere((e) => e.key == 2).value;
+      // 65432 (un '2') + 11223 (dos '2') = 3 veces en los últimos 7 días
+      expect(conteoDigito2, 3);
     });
   });
 
-  testWidgets('historial permite filtrar sorteos por mes', (tester) async {
-    tester.view.physicalSize = const Size(360, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  group('LoteriaNacApp widgets', () {
+    testWidgets('crea PIN nuevo cuando no existe credencial previa', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final client = MockClient((_) async => http.Response(localHistoryJson, 200));
+      final service = LoteriaService(
+        client: client,
+        bundle: _FakeAssetBundle(localHistoryJson),
+      );
 
-    await tester.pumpWidget(const LoteriaNacApp());
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '1234');
-    await tester.tap(find.text('CONTINUAR'));
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 9));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        LoteriaNacApp(
+          loteriaService: service,
+          splashDuration: Duration.zero,
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Historial'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Fija hasta 3 números con el candado y genera el resto:'),
-      findsNothing,
-    );
+      expect(find.text('Crea tu PIN'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '2468');
+      await tester.tap(find.text('GUARDAR PIN'));
+      await tester.pumpAndSettle();
 
-    final filtros = find.byType(DropdownButtonFormField<String>);
-    expect(filtros, findsOneWidget);
-    await tester.tap(filtros);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('noviembre 2026').last);
-    await tester.pumpAndSettle();
+      expect(find.text('Confirma tu PIN'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '2468');
+      await tester.tap(find.text('CONFIRMAR PIN'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('94343'), findsOneWidget);
-    expect(find.text('42289'), findsNothing);
+      expect(find.text('GENERAR'), findsOneWidget);
+    });
+
+    testWidgets('historial permite filtrar sorteos por mes', (tester) async {
+      setupValidPin();
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final client = MockClient((request) async {
+        if (request.url.host.contains('loteriasyapuestas.es')) {
+          return http.Response('Not found', 404);
+        }
+        return http.Response(localHistoryJson, 200);
+      });
+
+      final service = LoteriaService(
+        client: client,
+        bundle: _FakeAssetBundle(localHistoryJson),
+      );
+
+      await tester.pumpWidget(
+        LoteriaNacApp(
+          loteriaService: service,
+          splashDuration: Duration.zero,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), '1234');
+      await tester.tap(find.text('CONTINUAR'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Historial'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('COTEJO Y VERIFICACIÓN'), findsOneWidget);
+
+      await tester.tap(find.text('1 mes').last);
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('94343'),
+        100,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('94343'), findsOneWidget);
+      expect(find.text('42289'), findsNothing);
+    });
+
+    testWidgets('permite guardar y ver una combinación en guardadas', (
+      tester,
+    ) async {
+      setupValidPin();
+      final client = MockClient((_) async => http.Response(localHistoryJson, 200));
+      final service = LoteriaService(
+        client: client,
+        bundle: _FakeAssetBundle(localHistoryJson),
+      );
+
+      await tester.pumpWidget(
+        LoteriaNacApp(
+          loteriaService: service,
+          splashDuration: Duration.zero,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), '1234');
+      await tester.tap(find.text('CONTINUAR'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('GUARDAR'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.bookmarks_outlined));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Combinaciones guardadas'), findsOneWidget);
+      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+    });
   });
 }

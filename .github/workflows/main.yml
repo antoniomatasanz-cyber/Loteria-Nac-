@@ -19,8 +19,8 @@ jobs:
           channel: 'stable'
       - name: Compilar APK Loteria Nacional
         run: |
-          flutter create . --project-name loteria_nac --platforms=android
           flutter pub get
+          flutter analyze --no-fatal-infos
           flutter test
           dart run flutter_launcher_icons
           dart run flutter_native_splash:create
