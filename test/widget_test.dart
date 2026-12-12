@@ -40,8 +40,8 @@ void main() {
     );
 
     final filtros = find.byType(DropdownButtonFormField<String>);
-    expect(filtros, findsNWidgets(2));
-    await tester.tap(filtros.last);
+    expect(filtros, findsOneWidget);
+    await tester.tap(filtros);
     await tester.pumpAndSettle();
     await tester.tap(find.text('noviembre 2026').last);
     await tester.pumpAndSettle();

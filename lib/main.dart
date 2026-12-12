@@ -753,16 +753,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       size: 20,
                     ),
                     const SizedBox(width: 8),
-                    const Text(
-                      'COTEJO Y VERIFICACIÓN',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                        letterSpacing: 1,
+                    const Flexible(
+                      child: Text(
+                        'COTEJO Y VERIFICACIÓN',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          letterSpacing: 1,
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
