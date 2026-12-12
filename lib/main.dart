@@ -229,18 +229,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     'noviembre',
     'diciembre',
   ];
-  static const List<String> _tiposSorteo = [
-    'Todos',
-    'Sorteo de Jueves',
-    'Sorteo de Sábado',
-    'Sorteo Extraordinario de Navidad',
-  ];
 
   List<int> digitos = List.filled(5, 0);
   List<bool> bloqueados = List.filled(5, false);
   int diasFiltro = 7;
   int _paginaSeleccionada = 0;
-  String _tipoFiltroHistorial = 'Todos';
   String _mesFiltroHistorial = 'todos';
   bool cargando = true;
   bool enLinea = false;
@@ -719,13 +712,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ? _mesFiltroHistorial
         : 'todos';
     final sorteosFiltrados = historialOrdenado.where((sorteo) {
-      final coincideTipo =
-          _tipoFiltroHistorial == 'Todos' ||
-          sorteo.tipo == _tipoFiltroHistorial;
       final coincideMes =
           mesSeleccionado == 'todos' ||
           _claveMes(sorteo.fecha) == mesSeleccionado;
-      return coincideTipo && coincideMes;
+      return coincideMes;
     }).toList();
 
     return Padding(
@@ -862,32 +852,57 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           Row(
             children: [
               Expanded(
-                child: DropdownButtonFormField<String>(
-                  initialValue: _tipoFiltroHistorial,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Sorteo',
-                    border: OutlineInputBorder(),
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
+                flex: 3,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0B2545).withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: const Color(0xFF0B2545).withValues(alpha: 0.2),
                     ),
                   ),
-                  items: _tiposSorteo
-                      .map(
-                        (tipo) =>
-                            DropdownMenuItem(value: tipo, child: Text(tipo)),
-                      )
-                      .toList(),
-                  onChanged: (tipo) {
-                    if (tipo != null) {
-                      setState(() => _tipoFiltroHistorial = tipo);
-                    }
-                  },
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.stars_rounded,
+                        color: Color(0xFF0B2545),
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text(
+                              'General de Celebrados',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                color: Color(0xFF0B2545),
+                              ),
+                            ),
+                            Text(
+                              '${historialOrdenado.length} sorteos celebrados',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: Colors.black54,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
+                flex: 2,
                 child: DropdownButtonFormField<String>(
                   initialValue: mesSeleccionado,
                   isExpanded: true,
@@ -895,8 +910,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     labelText: 'Mes',
                     border: OutlineInputBorder(),
                     contentPadding: EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
+                      horizontal: 10,
+                      vertical: 6,
                     ),
                   ),
                   items: [
