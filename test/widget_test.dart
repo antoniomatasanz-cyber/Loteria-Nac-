@@ -31,10 +31,10 @@ void main() {
 
   const localHistoryJson = '''
 [
-  {"fecha": "2026-12-05", "numero": "65432", "tipo": "Sorteo de Sábado", "serie": "088", "fraccion": "01"},
-  {"fecha": "2026-12-03", "numero": "11223", "tipo": "Sorteo de Jueves", "serie": "020", "fraccion": "02"},
-  {"fecha": "2026-11-28", "numero": "94343", "tipo": "Sorteo de Sábado", "serie": "050", "fraccion": "03"},
-  {"fecha": "2026-10-15", "numero": "42289", "tipo": "Sorteo de Jueves", "serie": "010", "fraccion": "01"}
+  {"fecha": "2026-12-12", "numero": "79584", "tipo": "Sorteo de Sábado", "serie": "", "fraccion": ""},
+  {"fecha": "2026-12-10", "numero": "88050", "tipo": "Sorteo de Jueves", "serie": "", "fraccion": ""},
+  {"fecha": "2026-11-28", "numero": "20578", "tipo": "Sorteo de Sábado", "serie": "", "fraccion": ""},
+  {"fecha": "2026-10-01", "numero": "81544", "tipo": "Sorteo de Jueves", "serie": "", "fraccion": ""}
 ]
 ''';
 
@@ -52,7 +52,7 @@ void main() {
         if (request.url.host.contains('loteriasyapuestas.es')) {
           return http.Response(
             json.encode({
-              'fecha_sorteo': '2026-12-10',
+              'fecha_sorteo': '2026-12-17',
               'primer_premio': '55555',
               'nombre_sorteo': 'Sorteo de Jueves',
             }),
@@ -72,7 +72,7 @@ void main() {
       expect(resultado.coincidenDatos, isTrue);
       expect(resultado.sorteos.length, 5);
       expect(resultado.sorteos.first.numero, '55555');
-      expect(resultado.sorteos.any((s) => s.numero == '94343'), isTrue);
+      expect(resultado.sorteos.any((s) => s.numero == '20578'), isTrue);
     });
 
     test('detecta discrepancia cuando un número online difiere del local', () async {
@@ -80,7 +80,7 @@ void main() {
         if (request.url.host.contains('loteriasyapuestas.es')) {
           return http.Response(
             json.encode({
-              'fecha_sorteo': '2026-12-05',
+              'fecha_sorteo': '2026-12-12',
               'primer_premio': '99999',
               'nombre_sorteo': 'Sorteo de Sábado',
             }),
@@ -105,9 +105,9 @@ void main() {
       final sorteos = service.decodificarHistorial(localHistoryJson);
       final stats7Dias = LoteriaService.calcularEstadisticas(sorteos, 7);
 
-      final conteoDigito2 = stats7Dias.firstWhere((e) => e.key == 2).value;
-      // 65432 (un '2') + 11223 (dos '2') = 3 veces en los últimos 7 días
-      expect(conteoDigito2, 3);
+      final conteoDigito8 = stats7Dias.firstWhere((e) => e.key == 8).value;
+      // 79584 (un '8') + 88050 (dos '8') = 3 veces en los últimos 7 días
+      expect(conteoDigito8, 3);
     });
   });
 
@@ -145,10 +145,12 @@ void main() {
 
     testWidgets('historial permite filtrar sorteos por mes', (tester) async {
       setupValidPin();
-      tester.view.physicalSize = const Size(412, 915);
+      tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
       final client = MockClient((request) async {
         if (request.url.host.contains('loteriasyapuestas.es')) {
@@ -183,12 +185,12 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
-        find.text('94343'),
+        find.text('20578'),
         100,
         scrollable: find.byType(Scrollable).last,
       );
-      expect(find.text('94343'), findsOneWidget);
-      expect(find.text('42289'), findsNothing);
+      expect(find.text('20578'), findsOneWidget);
+      expect(find.text('81544'), findsNothing);
     });
 
     testWidgets('permite guardar y ver una combinación en guardadas', (

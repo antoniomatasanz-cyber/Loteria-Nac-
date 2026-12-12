@@ -62,24 +62,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   List<Sorteo> historial = [
     Sorteo(
-      DateTime(2026, 12, 05),
-      '65432',
+      DateTime(2026, 12, 12),
+      '79584',
       tipo: 'Sorteo de Sábado',
-      serie: '088',
-      fraccion: '01',
+    ),
+    Sorteo(
+      DateTime(2026, 12, 10),
+      '88050',
+      tipo: 'Sorteo de Jueves',
+    ),
+    Sorteo(
+      DateTime(2026, 12, 06),
+      '46448',
+      tipo: 'Sorteo Extraordinario Día de la Constitución',
     ),
     Sorteo(
       DateTime(2026, 12, 03),
-      '11223',
+      '53683',
       tipo: 'Sorteo de Jueves',
-      serie: '020',
-      fraccion: '02',
-    ),
-    Sorteo(
-      DateTime(2026, 11, 28),
-      '94343',
-      tipo: 'Sorteo de Sábado',
-      serie: '050',
     ),
   ];
 

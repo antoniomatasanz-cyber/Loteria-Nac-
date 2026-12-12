@@ -231,9 +231,7 @@ class LoteriaService {
 
     final fechaLimite = refDate.subtract(Duration(days: diasFiltro));
     final filtrados = historial.where(
-      (s) =>
-          (s.tipo == 'Sorteo de Sábado' || s.tipo == 'Sorteo de Jueves') &&
-          !s.fecha.isBefore(fechaLimite),
+      (s) => !s.fecha.isBefore(fechaLimite),
     );
 
     final conteo = <int, int>{for (int i = 0; i <= 9; i++) i: 0};

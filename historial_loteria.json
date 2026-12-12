@@ -1,37 +1,156 @@
 [
   {
-    "fecha": "2026-12-05",
-    "numero": "65432",
+    "fecha": "2026-12-12",
+    "numero": "79584",
     "tipo": "Sorteo de Sábado",
-    "serie": "088",
-    "fraccion": "01"
+    "serie": "",
+    "fraccion": ""
+  },
+  {
+    "fecha": "2026-12-10",
+    "numero": "88050",
+    "tipo": "Sorteo de Jueves",
+    "serie": "",
+    "fraccion": ""
+  },
+  {
+    "fecha": "2026-12-06",
+    "numero": "46448",
+    "tipo": "Sorteo Extraordinario Día de la Constitución",
+    "serie": "",
+    "fraccion": ""
   },
   {
     "fecha": "2026-12-03",
-    "numero": "11223",
+    "numero": "53683",
     "tipo": "Sorteo de Jueves",
-    "serie": "020",
-    "fraccion": "02"
+    "serie": "",
+    "fraccion": ""
   },
   {
     "fecha": "2026-11-28",
-    "numero": "94343",
+    "numero": "20578",
     "tipo": "Sorteo de Sábado",
-    "serie": "050",
-    "fraccion": "03"
+    "serie": "",
+    "fraccion": ""
   },
   {
     "fecha": "2026-11-26",
-    "numero": "88765",
+    "numero": "76325",
     "tipo": "Sorteo de Jueves",
-    "serie": "010",
-    "fraccion": "01"
+    "serie": "",
+    "fraccion": ""
   },
   {
     "fecha": "2026-11-21",
-    "numero": "33445",
+    "numero": "23641",
     "tipo": "Sorteo de Sábado",
+    "serie": "",
+    "fraccion": ""
+  },
+  {
+    "fecha": "2026-11-19",
+    "numero": "51664",
+    "tipo": "Sorteo de Jueves",
+    "serie": "",
+    "fraccion": ""
+  },
+  {
+    "fecha": "2026-11-14",
+    "numero": "75409",
+    "tipo": "Sorteo de Sábado",
+    "serie": "",
+    "fraccion": ""
+  },
+  {
+    "fecha": "2026-11-12",
+    "numero": "39430",
+    "tipo": "Sorteo de Jueves",
+    "serie": "",
+    "fraccion": ""
+  },
+  {
+    "fecha": "2026-11-07",
+    "numero": "11438",
+    "tipo": "Sorteo Extraordinario",
+    "serie": "",
+    "fraccion": ""
+  },
+  {
+    "fecha": "2026-11-05",
+    "numero": "90189",
+    "tipo": "Sorteo de Jueves",
+    "serie": "",
+    "fraccion": ""
+  },
+  {
+    "fecha": "2026-10-31",
+    "numero": "32586",
+    "tipo": "Sorteo de Sábado",
+    "serie": "",
+    "fraccion": ""
+  },
+  {
+    "fecha": "2026-10-29",
+    "numero": "65942",
+    "tipo": "Sorteo de Jueves",
+    "serie": "",
+    "fraccion": ""
+  },
+  {
+    "fecha": "2026-10-24",
+    "numero": "00756",
+    "tipo": "Sorteo de Sábado",
+    "serie": "",
+    "fraccion": ""
+  },
+  {
+    "fecha": "2026-10-22",
+    "numero": "07317",
+    "tipo": "Sorteo de Jueves",
+    "serie": "",
+    "fraccion": ""
+  },
+  {
+    "fecha": "2026-10-17",
+    "numero": "23123",
+    "tipo": "Sorteo de Sábado",
+    "serie": "",
+    "fraccion": ""
+  },
+  {
+    "fecha": "2026-10-15",
+    "numero": "17873",
+    "tipo": "Sorteo de Jueves",
+    "serie": "",
+    "fraccion": ""
+  },
+  {
+    "fecha": "2026-10-12",
+    "numero": "77265",
+    "tipo": "Sorteo Extraordinario Día de la Hispanidad",
     "serie": "004",
-    "fraccion": "02"
+    "fraccion": "10"
+  },
+  {
+    "fecha": "2026-10-08",
+    "numero": "24886",
+    "tipo": "Sorteo de Jueves",
+    "serie": "",
+    "fraccion": ""
+  },
+  {
+    "fecha": "2026-10-03",
+    "numero": "15024",
+    "tipo": "Sorteo de Sábado",
+    "serie": "",
+    "fraccion": ""
+  },
+  {
+    "fecha": "2026-10-01",
+    "numero": "81544",
+    "tipo": "Sorteo de Jueves",
+    "serie": "",
+    "fraccion": ""
   }
 ]
