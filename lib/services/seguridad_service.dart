@@ -1,47 +1,31 @@
-import 'dart:convert';
-import 'dart:math';
-
-import 'package:crypto/crypto.dart';
+import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class DatosSeguridadLocal {
-  final String? pinSalt;
-  final String? pinHash;
   final List<String> combinacionesGuardadas;
 
-  const DatosSeguridadLocal({
-    required this.pinSalt,
-    required this.pinHash,
-    required this.combinacionesGuardadas,
-  });
-
-  bool get necesitaCrearPin => pinSalt == null;
+  const DatosSeguridadLocal({required this.combinacionesGuardadas});
 }
 
-/// Gestiona el PIN de acceso (con salt y SHA-256) y las combinaciones
+class ResultadoAutenticacion {
+  final bool autenticado;
+  final String? mensajeError;
+
+  const ResultadoAutenticacion({required this.autenticado, this.mensajeError});
+}
+
+/// Gestiona la autenticación biométrica por huella y las combinaciones
 /// guardadas localmente en SharedPreferences.
 class SeguridadService {
-  static const String pinCredentialKey = 'loteria_nac_pin_credential';
   static const String combinacionesKey = 'loteria_nac_combinaciones_guardadas';
   static const int maxCombinacionesGuardadas = 100;
 
+  final LocalAuthentication? _auth;
+
+  const SeguridadService({LocalAuthentication? auth}) : _auth = auth;
+
   Future<DatosSeguridadLocal> cargarDatosLocales() async {
     final preferencias = await SharedPreferences.getInstance();
-    final credencial = preferencias.getString(pinCredentialKey);
-    String? sal;
-    String? hash;
-    if (credencial != null) {
-      final separador = credencial.indexOf(':');
-      if (separador <= 0 || separador == credencial.length - 1) {
-        throw const FormatException('El PIN guardado no es válido.');
-      }
-      sal = credencial.substring(0, separador);
-      hash = credencial.substring(separador + 1);
-      if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(hash)) {
-        throw const FormatException('El PIN guardado no es válido.');
-      }
-    }
-
     final guardadas =
         preferencias.getStringList(combinacionesKey) ?? <String>[];
     if (guardadas.any((numero) => !RegExp(r'^\d{5}$').hasMatch(numero))) {
@@ -51,38 +35,77 @@ class SeguridadService {
     }
 
     return DatosSeguridadLocal(
-      pinSalt: sal,
-      pinHash: hash,
       combinacionesGuardadas: guardadas
           .take(maxCombinacionesGuardadas)
           .toList(),
     );
   }
 
-  String hashPin(String pin, String sal) {
-    return sha256.convert(utf8.encode('$sal:$pin')).toString();
-  }
+  Future<ResultadoAutenticacion> autenticarConHuella() async {
+    try {
+      final auth = _auth ?? LocalAuthentication();
+      final soportado = await auth.isDeviceSupported();
+      final puedeBiometria = await auth.canCheckBiometrics;
+      if (!soportado && !puedeBiometria) {
+        return const ResultadoAutenticacion(
+          autenticado: false,
+          mensajeError:
+              'Configura una huella o bloqueo de pantalla en los ajustes del móvil.',
+        );
+      }
 
-  String crearSal() {
-    final aleatorio = Random.secure();
-    return base64UrlEncode(
-      List<int>.generate(16, (_) => aleatorio.nextInt(256)),
-    );
-  }
+      final autenticado = await auth.authenticate(
+        localizedReason:
+            'Verifica tu huella para acceder a la Lotería Nacional.',
+        persistAcrossBackgrounding: true,
+      );
 
-  Future<({String sal, String hash})> guardarNuevoPin(String pin) async {
-    final preferencias = await SharedPreferences.getInstance();
-    final sal = crearSal();
-    final hash = hashPin(pin, sal);
-    if (!await preferencias.setString(pinCredentialKey, '$sal:$hash')) {
-      throw StateError('No se pudo guardar el PIN en este dispositivo.');
+      return ResultadoAutenticacion(
+        autenticado: autenticado,
+        mensajeError: autenticado
+            ? null
+            : 'No se pudo verificar la huella. Inténtalo de nuevo.',
+      );
+    } on LocalAuthException catch (error) {
+      return ResultadoAutenticacion(
+        autenticado: false,
+        mensajeError: _mensajeErrorBiometria(error.code),
+      );
+    } catch (_) {
+      return const ResultadoAutenticacion(
+        autenticado: false,
+        mensajeError: 'No se pudo iniciar la autenticación por huella.',
+      );
     }
-    return (sal: sal, hash: hash);
   }
 
-  bool verificarPin(String pin, String? sal, String? hash) {
-    if (sal == null || hash == null) return false;
-    return hashPin(pin, sal) == hash;
+  String? _mensajeErrorBiometria(LocalAuthExceptionCode code) {
+    switch (code) {
+      case LocalAuthExceptionCode.authInProgress:
+        return null;
+      case LocalAuthExceptionCode.userCanceled:
+        return 'Autenticación cancelada. Pulsa el botón para reintentar.';
+      case LocalAuthExceptionCode.systemCanceled:
+        return 'Autenticación cancelada por el sistema. Inténtalo de nuevo.';
+      case LocalAuthExceptionCode.timeout:
+        return 'Tiempo de espera agotado. Inténtalo de nuevo.';
+      case LocalAuthExceptionCode.noCredentialsSet:
+        return 'Configura una huella o bloqueo de pantalla en los ajustes del móvil.';
+      case LocalAuthExceptionCode.noBiometricsEnrolled:
+        return 'No tienes ninguna huella registrada en este móvil. Configúrala en Ajustes.';
+      case LocalAuthExceptionCode.noBiometricHardware:
+        return 'Este dispositivo no tiene sensor de huella compatible.';
+      case LocalAuthExceptionCode.biometricHardwareTemporarilyUnavailable:
+        return 'El sensor de huella no está disponible en este momento.';
+      case LocalAuthExceptionCode.temporaryLockout:
+        return 'Demasiados intentos fallidos. Espera un momento e inténtalo de nuevo.';
+      case LocalAuthExceptionCode.biometricLockout:
+        return 'La huella está bloqueada temporalmente. Desbloquea el móvil con tu método habitual.';
+      case LocalAuthExceptionCode.uiUnavailable:
+        return 'No se pudo mostrar el lector de huella. Inténtalo de nuevo.';
+      default:
+        return 'No se pudo verificar la huella. Inténtalo de nuevo.';
+    }
   }
 
   Future<void> guardarCombinaciones(List<String> combinaciones) async {

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Pantalla de bienvenida animada tras verificar el PIN.
+/// Pantalla de bienvenida animada tras verificar la huella.
 class PresentacionScreen extends StatefulWidget {
   final VoidCallback? onCompletado;
   final Duration duracion;

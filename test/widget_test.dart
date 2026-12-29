@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +25,22 @@ class _FakeAssetBundle extends CachingAssetBundle {
   }
 }
 
+class _FakeSeguridadService extends SeguridadService {
+  final List<ResultadoAutenticacion> _respuestas;
+  int intentos = 0;
+
+  _FakeSeguridadService(this._respuestas);
+
+  @override
+  Future<ResultadoAutenticacion> autenticarConHuella() async {
+    final index = intentos < _respuestas.length
+        ? intentos
+        : _respuestas.length - 1;
+    intentos++;
+    return _respuestas[index];
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -38,12 +53,10 @@ void main() {
 ]
 ''';
 
-  void setupValidPin() {
-    const sal = 'test-salt';
-    final hash = sha256.convert(utf8.encode('$sal:1234')).toString();
-    SharedPreferences.setMockInitialValues({
-      SeguridadService.pinCredentialKey: '$sal:$hash',
-    });
+  SeguridadService crearSeguridadExitosa() {
+    return _FakeSeguridadService(const [
+      ResultadoAutenticacion(autenticado: true),
+    ]);
   }
 
   group('LoteriaService', () {
@@ -112,7 +125,7 @@ void main() {
   });
 
   group('LoteriaNacApp widgets', () {
-    testWidgets('crea PIN nuevo cuando no existe credencial previa', (
+    testWidgets('desbloquea con huella automáticamente al abrir la app', (
       tester,
     ) async {
       SharedPreferences.setMockInitialValues({});
@@ -121,30 +134,64 @@ void main() {
         client: client,
         bundle: _FakeAssetBundle(localHistoryJson),
       );
+      final seguridad = _FakeSeguridadService(const [
+        ResultadoAutenticacion(autenticado: true),
+      ]);
 
       await tester.pumpWidget(
         LoteriaNacApp(
           loteriaService: service,
+          seguridadService: seguridad,
           splashDuration: Duration.zero,
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Crea tu PIN'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), '2468');
-      await tester.tap(find.text('GUARDAR PIN'));
+      expect(seguridad.intentos, 1);
+      expect(find.text('GENERAR'), findsOneWidget);
+    });
+
+    testWidgets('muestra error y permite reintentar si se cancela la huella', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final client = MockClient((_) async => http.Response(localHistoryJson, 200));
+      final service = LoteriaService(
+        client: client,
+        bundle: _FakeAssetBundle(localHistoryJson),
+      );
+      final seguridad = _FakeSeguridadService(const [
+        ResultadoAutenticacion(
+          autenticado: false,
+          mensajeError: 'Autenticación cancelada. Pulsa el botón para reintentar.',
+        ),
+        ResultadoAutenticacion(autenticado: true),
+      ]);
+
+      await tester.pumpWidget(
+        LoteriaNacApp(
+          loteriaService: service,
+          seguridadService: seguridad,
+          splashDuration: Duration.zero,
+        ),
+      );
       await tester.pumpAndSettle();
 
-      expect(find.text('Confirma tu PIN'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), '2468');
-      await tester.tap(find.text('CONFIRMAR PIN'));
+      expect(find.text('Acceso con huella'), findsOneWidget);
+      expect(
+        find.text('Autenticación cancelada. Pulsa el botón para reintentar.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('DESBLOQUEAR CON HUELLA'));
       await tester.pumpAndSettle();
 
+      expect(seguridad.intentos, 2);
       expect(find.text('GENERAR'), findsOneWidget);
     });
 
     testWidgets('historial permite filtrar sorteos por mes', (tester) async {
-      setupValidPin();
+      SharedPreferences.setMockInitialValues({});
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1;
       tester.platformDispatcher.textScaleFactorTestValue = 1.1;
@@ -167,13 +214,10 @@ void main() {
       await tester.pumpWidget(
         LoteriaNacApp(
           loteriaService: service,
+          seguridadService: crearSeguridadExitosa(),
           splashDuration: Duration.zero,
         ),
       );
-      await tester.pumpAndSettle();
-
-      await tester.enterText(find.byType(TextField), '1234');
-      await tester.tap(find.text('CONTINUAR'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Historial'));
@@ -196,7 +240,7 @@ void main() {
     testWidgets('permite guardar y ver una combinación en guardadas', (
       tester,
     ) async {
-      setupValidPin();
+      SharedPreferences.setMockInitialValues({});
       final client = MockClient((_) async => http.Response(localHistoryJson, 200));
       final service = LoteriaService(
         client: client,
@@ -206,13 +250,10 @@ void main() {
       await tester.pumpWidget(
         LoteriaNacApp(
           loteriaService: service,
+          seguridadService: crearSeguridadExitosa(),
           splashDuration: Duration.zero,
         ),
       );
-      await tester.pumpAndSettle();
-
-      await tester.enterText(find.byType(TextField), '1234');
-      await tester.tap(find.text('CONTINUAR'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('GUARDAR'));

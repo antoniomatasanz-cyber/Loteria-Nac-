@@ -1,7 +1,7 @@
 name: loteria_nac
 description: Generador y estadisticas de Loteria Nacional del Estado
 publish_to: 'none'
-version: 1.0.6+7
+version: 1.0.7+8
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -9,8 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  crypto: ^3.0.6
   http: ^1.2.1
+  local_auth: ^3.0.3
   shared_preferences: ^2.3.2
 
 dev_dependencies:

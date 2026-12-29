@@ -9,10 +9,10 @@ import '../widgets/estadisticas_tab.dart';
 import '../widgets/generador_tab.dart';
 import '../widgets/historial_tab.dart';
 import 'combinaciones_guardadas_screen.dart';
-import 'pin_screen.dart';
+import 'huella_screen.dart';
 import 'presentacion_screen.dart';
 
-/// Pantalla principal que coordina el bloqueo por PIN, el generador,
+/// Pantalla principal que coordina el bloqueo por huella, el generador,
 /// las estadísticas de dígitos y el historial cotejado de sorteos.
 class HomeScreen extends StatefulWidget {
   final LoteriaService? loteriaService;
@@ -47,17 +47,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _sorteosCotejados = 0;
   bool _coincidenDatos = true;
   bool _seguridadCargando = true;
-  bool _necesitaCrearPin = false;
-  bool _confirmandoPin = false;
-  bool _procesandoPin = false;
+  bool _autenticando = false;
+  bool _fuePausada = false;
   bool _desbloqueado = false;
   bool _mostrarPresentacion = false;
-  String? _pinSalt;
-  String? _pinHash;
-  String? _pinPendiente;
-  String? _errorPin;
+  String? _errorAutenticacion;
   String? _errorSeguridad;
-  final TextEditingController _pinController = TextEditingController();
   List<String> combinacionesGuardadas = [];
 
   List<Sorteo> historial = [
@@ -97,25 +92,29 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _pinController.dispose();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused &&
-        (_desbloqueado || _pinController.text.isNotEmpty || _confirmandoPin)) {
-      if (!mounted) return;
-      Navigator.of(context).popUntil((route) => route.isFirst);
-      setState(() {
-        _desbloqueado = false;
-        _pinController.clear();
-        _errorPin = null;
-        if (_necesitaCrearPin) {
-          _confirmandoPin = false;
-          _pinPendiente = null;
-        }
-      });
+    if (state == AppLifecycleState.paused) {
+      if (_autenticando) return;
+      _fuePausada = true;
+      if (_desbloqueado && mounted) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+        setState(() {
+          _desbloqueado = false;
+          _errorAutenticacion = null;
+        });
+      }
+    } else if (state == AppLifecycleState.resumed && _fuePausada) {
+      _fuePausada = false;
+      if (!_seguridadCargando &&
+          _errorSeguridad == null &&
+          !_desbloqueado &&
+          !_autenticando) {
+        _autenticarConHuella();
+      }
     }
   }
 
@@ -124,12 +123,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final datos = await _seguridadService.cargarDatosLocales();
       if (!mounted) return;
       setState(() {
-        _pinSalt = datos.pinSalt;
-        _pinHash = datos.pinHash;
-        _necesitaCrearPin = datos.necesitaCrearPin;
         combinacionesGuardadas = datos.combinacionesGuardadas;
         _seguridadCargando = false;
       });
+      await _autenticarConHuella();
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -139,69 +136,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _procesarPin() async {
-    if (_procesandoPin) return;
-    final pin = _pinController.text;
-    if (!RegExp(r'^\d{4}$').hasMatch(pin)) {
-      setState(() => _errorPin = 'El PIN debe tener exactamente 4 cifras.');
-      return;
-    }
-
+  Future<void> _autenticarConHuella() async {
+    if (_autenticando || _desbloqueado || !mounted) return;
     setState(() {
-      _procesandoPin = true;
-      _errorPin = null;
+      _autenticando = true;
+      _errorAutenticacion = null;
     });
 
-    try {
-      if (_necesitaCrearPin) {
-        if (!_confirmandoPin) {
-          setState(() {
-            _pinPendiente = pin;
-            _confirmandoPin = true;
-            _pinController.clear();
-          });
-          return;
-        }
-        if (pin != _pinPendiente) {
-          setState(() {
-            _pinPendiente = null;
-            _confirmandoPin = false;
-            _pinController.clear();
-            _errorPin = 'Los PIN no coinciden. Inténtalo de nuevo.';
-          });
-          return;
-        }
+    final resultado = await _seguridadService.autenticarConHuella();
+    if (!mounted) return;
 
-        final credencial = await _seguridadService.guardarNuevoPin(pin);
-        if (!mounted) return;
-        setState(() {
-          _pinSalt = credencial.sal;
-          _pinHash = credencial.hash;
-          _necesitaCrearPin = false;
-          _confirmandoPin = false;
-          _pinPendiente = null;
-          _desbloqueado = true;
-          _mostrarPresentacion = true;
-          _pinController.clear();
-        });
-      } else if (_seguridadService.verificarPin(pin, _pinSalt, _pinHash)) {
-        setState(() {
-          _desbloqueado = true;
-          _mostrarPresentacion = true;
-          _pinController.clear();
-        });
-      } else {
-        setState(() {
-          _pinController.clear();
-          _errorPin = 'PIN incorrecto.';
-        });
+    setState(() {
+      _autenticando = false;
+      if (resultado.autenticado) {
+        _desbloqueado = true;
+        _mostrarPresentacion = true;
+        _errorAutenticacion = null;
+      } else if (resultado.mensajeError != null) {
+        _errorAutenticacion = resultado.mensajeError;
       }
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _errorPin = 'No se pudo guardar el PIN: $error');
-    } finally {
-      if (mounted) setState(() => _procesandoPin = false);
-    }
+    });
   }
 
   Future<void> _guardarCombinacion(String numero) async {
@@ -327,13 +281,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       );
     }
     if (!_desbloqueado) {
-      return PinScreen(
-        controller: _pinController,
-        necesitaCrearPin: _necesitaCrearPin,
-        confirmandoPin: _confirmandoPin,
-        procesandoPin: _procesandoPin,
-        errorPin: _errorPin,
-        onSubmit: _procesarPin,
+      return HuellaScreen(
+        autenticando: _autenticando,
+        errorAutenticacion: _errorAutenticacion,
+        onAutenticar: _autenticarConHuella,
       );
     }
     if (_mostrarPresentacion) {

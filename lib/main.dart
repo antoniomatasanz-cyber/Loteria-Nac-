@@ -7,7 +7,7 @@ import 'services/seguridad_service.dart';
 export 'models/sorteo.dart';
 export 'screens/combinaciones_guardadas_screen.dart';
 export 'screens/home_screen.dart';
-export 'screens/pin_screen.dart';
+export 'screens/huella_screen.dart';
 export 'screens/presentacion_screen.dart';
 export 'services/loteria_service.dart';
 export 'services/seguridad_service.dart';
