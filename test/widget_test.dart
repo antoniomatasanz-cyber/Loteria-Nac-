@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -25,11 +26,48 @@ class _FakeAssetBundle extends CachingAssetBundle {
   }
 }
 
+class _InMemorySecureStorage extends FlutterSecureStorage {
+  final Map<String, String> _data = {};
+
+  _InMemorySecureStorage();
+
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    return _data[key];
+  }
+
+  @override
+  Future<void> write({
+    required String key,
+    required String? value,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    if (value == null) {
+      _data.remove(key);
+    } else {
+      _data[key] = value;
+    }
+  }
+}
+
 class _FakeSeguridadService extends SeguridadService {
   final List<ResultadoAutenticacion> _respuestas;
   int intentos = 0;
 
-  _FakeSeguridadService(this._respuestas);
+  _FakeSeguridadService(this._respuestas, {super.secureStorage});
 
   @override
   Future<ResultadoAutenticacion> autenticarConHuella() async {
@@ -54,10 +92,33 @@ void main() {
 ''';
 
   SeguridadService crearSeguridadExitosa() {
-    return _FakeSeguridadService(const [
-      ResultadoAutenticacion(autenticado: true),
-    ]);
+    return _FakeSeguridadService(
+      const [ResultadoAutenticacion(autenticado: true)],
+      secureStorage: _InMemorySecureStorage(),
+    );
   }
+
+  group('SeguridadService', () {
+    test('migra combinaciones de SharedPreferences a almacenamiento cifrado', () async {
+      SharedPreferences.setMockInitialValues({
+        SeguridadService.legacyPinCredentialKey: 'sal:hash',
+        SeguridadService.combinacionesKey: ['12345', '67890'],
+      });
+      final storage = _InMemorySecureStorage();
+      final service = SeguridadService(secureStorage: storage);
+
+      final datos = await service.cargarDatosLocales();
+      final prefs = await SharedPreferences.getInstance();
+
+      expect(datos.combinacionesGuardadas, ['12345', '67890']);
+      expect(prefs.containsKey(SeguridadService.legacyPinCredentialKey), isFalse);
+      expect(prefs.containsKey(SeguridadService.combinacionesKey), isFalse);
+      expect(
+        await storage.read(key: SeguridadService.combinacionesKey),
+        jsonEncode(['12345', '67890']),
+      );
+    });
+  });
 
   group('LoteriaService', () {
     test('acepta respuesta de objeto único SELAE y conserva histórico', () async {
@@ -134,9 +195,10 @@ void main() {
         client: client,
         bundle: _FakeAssetBundle(localHistoryJson),
       );
-      final seguridad = _FakeSeguridadService(const [
-        ResultadoAutenticacion(autenticado: true),
-      ]);
+      final seguridad = _FakeSeguridadService(
+        const [ResultadoAutenticacion(autenticado: true)],
+        secureStorage: _InMemorySecureStorage(),
+      );
 
       await tester.pumpWidget(
         LoteriaNacApp(
@@ -160,13 +222,16 @@ void main() {
         client: client,
         bundle: _FakeAssetBundle(localHistoryJson),
       );
-      final seguridad = _FakeSeguridadService(const [
-        ResultadoAutenticacion(
-          autenticado: false,
-          mensajeError: 'Autenticación cancelada. Pulsa el botón para reintentar.',
-        ),
-        ResultadoAutenticacion(autenticado: true),
-      ]);
+      final seguridad = _FakeSeguridadService(
+        const [
+          ResultadoAutenticacion(
+            autenticado: false,
+            mensajeError: 'Autenticación cancelada. Pulsa el botón para reintentar.',
+          ),
+          ResultadoAutenticacion(autenticado: true),
+        ],
+        secureStorage: _InMemorySecureStorage(),
+      );
 
       await tester.pumpWidget(
         LoteriaNacApp(

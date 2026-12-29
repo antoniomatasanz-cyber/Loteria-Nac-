@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -15,30 +18,75 @@ class ResultadoAutenticacion {
 }
 
 /// Gestiona la autenticación biométrica por huella y las combinaciones
-/// guardadas localmente en SharedPreferences.
+/// guardadas cifradas con Android Keystore (RSA-OAEP + AES-GCM).
 class SeguridadService {
+  static const String legacyPinCredentialKey = 'loteria_nac_pin_credential';
   static const String combinacionesKey = 'loteria_nac_combinaciones_guardadas';
   static const int maxCombinacionesGuardadas = 100;
 
   final LocalAuthentication? _auth;
+  final FlutterSecureStorage? _secureStorage;
 
-  const SeguridadService({LocalAuthentication? auth}) : _auth = auth;
+  const SeguridadService({
+    LocalAuthentication? auth,
+    FlutterSecureStorage? secureStorage,
+  }) : _auth = auth,
+       _secureStorage = secureStorage;
 
-  Future<DatosSeguridadLocal> cargarDatosLocales() async {
-    final preferencias = await SharedPreferences.getInstance();
-    final guardadas =
-        preferencias.getStringList(combinacionesKey) ?? <String>[];
-    if (guardadas.any((numero) => !RegExp(r'^\d{5}$').hasMatch(numero))) {
+  FlutterSecureStorage get _storage =>
+      _secureStorage ??
+      const FlutterSecureStorage(
+        aOptions: AndroidOptions(),
+      );
+
+  void _validarCombinaciones(List<String> combinaciones) {
+    if (combinaciones.any((numero) => !RegExp(r'^\d{5}$').hasMatch(numero))) {
       throw const FormatException(
         'Hay una combinación guardada con un formato no válido.',
       );
     }
+  }
 
-    return DatosSeguridadLocal(
-      combinacionesGuardadas: guardadas
-          .take(maxCombinacionesGuardadas)
-          .toList(),
-    );
+  Future<DatosSeguridadLocal> cargarDatosLocales() async {
+    final storage = _storage;
+    final preferencias = await SharedPreferences.getInstance();
+    if (preferencias.containsKey(legacyPinCredentialKey)) {
+      await preferencias.remove(legacyPinCredentialKey);
+    }
+
+    final cifrado = await storage.read(key: combinacionesKey);
+    if (cifrado != null) {
+      final decoded = jsonDecode(cifrado);
+      if (decoded is! List) {
+        throw const FormatException(
+          'Los datos cifrados guardados no tienen un formato válido.',
+        );
+      }
+      final guardadas = decoded.map((item) => item.toString()).toList();
+      _validarCombinaciones(guardadas);
+      return DatosSeguridadLocal(
+        combinacionesGuardadas: guardadas
+            .take(maxCombinacionesGuardadas)
+            .toList(),
+      );
+    }
+
+    // Migración única desde SharedPreferences sin cifrar hacia Android Keystore.
+    final guardadasLegacy =
+        preferencias.getStringList(combinacionesKey) ?? <String>[];
+    _validarCombinaciones(guardadasLegacy);
+    final normalizadas = guardadasLegacy
+        .take(maxCombinacionesGuardadas)
+        .toList();
+    if (normalizadas.isNotEmpty) {
+      await storage.write(
+        key: combinacionesKey,
+        value: jsonEncode(normalizadas),
+      );
+      await preferencias.remove(combinacionesKey);
+    }
+
+    return DatosSeguridadLocal(combinacionesGuardadas: normalizadas);
   }
 
   Future<ResultadoAutenticacion> autenticarConHuella() async {
@@ -109,9 +157,17 @@ class SeguridadService {
   }
 
   Future<void> guardarCombinaciones(List<String> combinaciones) async {
+    _validarCombinaciones(combinaciones);
+    final normalizadas = combinaciones
+        .take(maxCombinacionesGuardadas)
+        .toList();
+    await _storage.write(
+      key: combinacionesKey,
+      value: jsonEncode(normalizadas),
+    );
     final preferencias = await SharedPreferences.getInstance();
-    if (!await preferencias.setStringList(combinacionesKey, combinaciones)) {
-      throw StateError('No se pudo guardar en este dispositivo.');
+    if (preferencias.containsKey(combinacionesKey)) {
+      await preferencias.remove(combinacionesKey);
     }
   }
 }
