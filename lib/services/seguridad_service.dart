@@ -71,10 +71,10 @@ class SeguridadService {
         autenticado: false,
         mensajeError: _mensajeErrorBiometria(error.code),
       );
-    } catch (_) {
-      return const ResultadoAutenticacion(
+    } catch (error) {
+      return ResultadoAutenticacion(
         autenticado: false,
-        mensajeError: 'No se pudo iniciar la autenticación por huella.',
+        mensajeError: 'No se pudo iniciar la autenticación por huella: $error',
       );
     }
   }
