@@ -6,8 +6,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class DatosSeguridadLocal {
   final List<String> combinacionesGuardadas;
+  final Map<String, String> fechasGuardado;
 
-  const DatosSeguridadLocal({required this.combinacionesGuardadas});
+  const DatosSeguridadLocal({
+    required this.combinacionesGuardadas,
+    required this.fechasGuardado,
+  });
 }
 
 class ResultadoAutenticacion {
@@ -22,6 +26,8 @@ class ResultadoAutenticacion {
 class SeguridadService {
   static const String legacyPinCredentialKey = 'loteria_nac_pin_credential';
   static const String combinacionesKey = 'loteria_nac_combinaciones_guardadas';
+  static const String fechasGuardadoKey =
+      'loteria_nac_fechas_combinaciones_guardadas';
   static const int maxCombinacionesGuardadas = 100;
 
   final LocalAuthentication? _auth;
@@ -30,8 +36,8 @@ class SeguridadService {
   const SeguridadService({
     LocalAuthentication? auth,
     FlutterSecureStorage? secureStorage,
-  }) : _auth = auth,
-       _secureStorage = secureStorage;
+  })  : _auth = auth,
+        _secureStorage = secureStorage;
 
   FlutterSecureStorage get _storage =>
       _secureStorage ??
@@ -64,10 +70,14 @@ class SeguridadService {
       }
       final guardadas = decoded.map((item) => item.toString()).toList();
       _validarCombinaciones(guardadas);
+      final fechas = await _cargarFechasGuardado(
+        guardadas,
+        storage,
+      );
       return DatosSeguridadLocal(
-        combinacionesGuardadas: guardadas
-            .take(maxCombinacionesGuardadas)
-            .toList(),
+        combinacionesGuardadas:
+            guardadas.take(maxCombinacionesGuardadas).toList(),
+        fechasGuardado: fechas,
       );
     }
 
@@ -75,9 +85,8 @@ class SeguridadService {
     final guardadasLegacy =
         preferencias.getStringList(combinacionesKey) ?? <String>[];
     _validarCombinaciones(guardadasLegacy);
-    final normalizadas = guardadasLegacy
-        .take(maxCombinacionesGuardadas)
-        .toList();
+    final normalizadas =
+        guardadasLegacy.take(maxCombinacionesGuardadas).toList();
     if (normalizadas.isNotEmpty) {
       await storage.write(
         key: combinacionesKey,
@@ -86,7 +95,39 @@ class SeguridadService {
       await preferencias.remove(combinacionesKey);
     }
 
-    return DatosSeguridadLocal(combinacionesGuardadas: normalizadas);
+    final fechas = await _cargarFechasGuardado(normalizadas, storage);
+    return DatosSeguridadLocal(
+      combinacionesGuardadas: normalizadas,
+      fechasGuardado: fechas,
+    );
+  }
+
+  Future<Map<String, String>> _cargarFechasGuardado(
+    List<String> combinaciones,
+    FlutterSecureStorage storage,
+  ) async {
+    final cifrado = await storage.read(key: fechasGuardadoKey);
+    final fechas = <String, String>{};
+    if (cifrado != null) {
+      final decoded = jsonDecode(cifrado);
+      if (decoded is! Map) {
+        throw const FormatException(
+          'Las fechas de guardado no tienen un formato válido.',
+        );
+      }
+      decoded.forEach((key, value) {
+        if (key is String && value is String) {
+          fechas[key] = value;
+        }
+      });
+    }
+
+    final fechaMigracion = DateTime.now().toIso8601String();
+    for (final numero in combinaciones) {
+      fechas.putIfAbsent(numero, () => fechaMigracion);
+    }
+    await storage.write(key: fechasGuardadoKey, value: jsonEncode(fechas));
+    return fechas;
   }
 
   Future<ResultadoAutenticacion> autenticarConHuella() async {
@@ -158,12 +199,30 @@ class SeguridadService {
 
   Future<void> guardarCombinaciones(List<String> combinaciones) async {
     _validarCombinaciones(combinaciones);
-    final normalizadas = combinaciones
-        .take(maxCombinacionesGuardadas)
-        .toList();
+    final normalizadas = combinaciones.take(maxCombinacionesGuardadas).toList();
     await _storage.write(
       key: combinacionesKey,
       value: jsonEncode(normalizadas),
+    );
+    final preferencias = await SharedPreferences.getInstance();
+    if (preferencias.containsKey(combinacionesKey)) {
+      await preferencias.remove(combinacionesKey);
+    }
+  }
+
+  Future<void> guardarCombinacionesConFechas(
+    List<String> combinaciones,
+    Map<String, String> fechasGuardado,
+  ) async {
+    _validarCombinaciones(combinaciones);
+    final normalizadas = combinaciones.take(maxCombinacionesGuardadas).toList();
+    await _storage.write(
+      key: combinacionesKey,
+      value: jsonEncode(normalizadas),
+    );
+    await _storage.write(
+      key: fechasGuardadoKey,
+      value: jsonEncode(fechasGuardado),
     );
     final preferencias = await SharedPreferences.getInstance();
     if (preferencias.containsKey(combinacionesKey)) {

@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 /// Pestaña del generador de números de 5 cifras con hasta 3 dígitos bloqueables.
+/// Las casillas empiezan vacías: los números solo aparecen al pulsar GENERAR
+/// (o al elegir un dígito manualmente).
 class GeneradorTab extends StatelessWidget {
-  final List<int> digitos;
+  final List<int?> digitos;
   final List<bool> bloqueados;
   final String numeroActual;
   final void Function(int index, int valor) onCambiarDigito;
@@ -29,7 +31,7 @@ class GeneradorTab extends StatelessWidget {
       child: Column(
         children: [
           const Text(
-            'Fija hasta 3 números con el candado y genera el resto:',
+            'Pulsa GENERAR para sortear tu número. Fija hasta 3 dígitos con el candado:',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
@@ -50,6 +52,14 @@ class GeneradorTab extends StatelessWidget {
                       ),
                       child: DropdownButton<int>(
                         value: digitos[index],
+                        hint: const Text(
+                          '–',
+                          style: TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey,
+                          ),
+                        ),
                         isExpanded: true,
                         iconSize: 14,
                         alignment: Alignment.center,
@@ -113,17 +123,20 @@ class GeneradorTab extends StatelessWidget {
                 ),
               ),
               OutlinedButton.icon(
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: numeroActual));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Copiado: $numeroActual')),
-                  );
-                },
+                onPressed: numeroActual.isEmpty
+                    ? null
+                    : () {
+                        Clipboard.setData(ClipboardData(text: numeroActual));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Copiado: $numeroActual')),
+                        );
+                      },
                 icon: const Icon(Icons.copy),
                 label: const Text('COPIAR'),
               ),
               OutlinedButton.icon(
-                onPressed: () => onGuardar(numeroActual),
+                onPressed:
+                    numeroActual.isEmpty ? null : () => onGuardar(numeroActual),
                 icon: const Icon(Icons.bookmark_add_outlined),
                 label: const Text('GUARDAR'),
               ),

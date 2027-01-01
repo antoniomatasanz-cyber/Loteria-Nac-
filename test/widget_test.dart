@@ -71,9 +71,8 @@ class _FakeSeguridadService extends SeguridadService {
 
   @override
   Future<ResultadoAutenticacion> autenticarConHuella() async {
-    final index = intentos < _respuestas.length
-        ? intentos
-        : _respuestas.length - 1;
+    final index =
+        intentos < _respuestas.length ? intentos : _respuestas.length - 1;
     intentos++;
     return _respuestas[index];
   }
@@ -99,7 +98,8 @@ void main() {
   }
 
   group('SeguridadService', () {
-    test('migra combinaciones de SharedPreferences a almacenamiento cifrado', () async {
+    test('migra combinaciones de SharedPreferences a almacenamiento cifrado',
+        () async {
       SharedPreferences.setMockInitialValues({
         SeguridadService.legacyPinCredentialKey: 'sal:hash',
         SeguridadService.combinacionesKey: ['12345', '67890'],
@@ -111,7 +111,8 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
 
       expect(datos.combinacionesGuardadas, ['12345', '67890']);
-      expect(prefs.containsKey(SeguridadService.legacyPinCredentialKey), isFalse);
+      expect(
+          prefs.containsKey(SeguridadService.legacyPinCredentialKey), isFalse);
       expect(prefs.containsKey(SeguridadService.combinacionesKey), isFalse);
       expect(
         await storage.read(key: SeguridadService.combinacionesKey),
@@ -121,7 +122,8 @@ void main() {
   });
 
   group('LoteriaService', () {
-    test('acepta respuesta de objeto único SELAE y conserva histórico', () async {
+    test('acepta respuesta de objeto único SELAE y conserva histórico',
+        () async {
       final client = MockClient((request) async {
         if (request.url.host.contains('loteriasyapuestas.es')) {
           return http.Response(
@@ -149,7 +151,8 @@ void main() {
       expect(resultado.sorteos.any((s) => s.numero == '20578'), isTrue);
     });
 
-    test('detecta discrepancia cuando un número online difiere del local', () async {
+    test('detecta discrepancia cuando un número online difiere del local',
+        () async {
       final client = MockClient((request) async {
         if (request.url.host.contains('loteriasyapuestas.es')) {
           return http.Response(
@@ -174,8 +177,10 @@ void main() {
       expect(resultado.estadoCotejo, contains('Variación detectada'));
     });
 
-    test('calcularEstadisticas toma el sorteo más reciente como referencia', () {
-      final service = LoteriaService(bundle: _FakeAssetBundle(localHistoryJson));
+    test('calcularEstadisticas toma el sorteo más reciente como referencia',
+        () {
+      final service =
+          LoteriaService(bundle: _FakeAssetBundle(localHistoryJson));
       final sorteos = service.decodificarHistorial(localHistoryJson);
       final stats7Dias = LoteriaService.calcularEstadisticas(sorteos, 7);
 
@@ -190,7 +195,8 @@ void main() {
       tester,
     ) async {
       SharedPreferences.setMockInitialValues({});
-      final client = MockClient((_) async => http.Response(localHistoryJson, 200));
+      final client =
+          MockClient((_) async => http.Response(localHistoryJson, 200));
       final service = LoteriaService(
         client: client,
         bundle: _FakeAssetBundle(localHistoryJson),
@@ -217,7 +223,8 @@ void main() {
       tester,
     ) async {
       SharedPreferences.setMockInitialValues({});
-      final client = MockClient((_) async => http.Response(localHistoryJson, 200));
+      final client =
+          MockClient((_) async => http.Response(localHistoryJson, 200));
       final service = LoteriaService(
         client: client,
         bundle: _FakeAssetBundle(localHistoryJson),
@@ -226,7 +233,8 @@ void main() {
         const [
           ResultadoAutenticacion(
             autenticado: false,
-            mensajeError: 'Autenticación cancelada. Pulsa el botón para reintentar.',
+            mensajeError:
+                'Autenticación cancelada. Pulsa el botón para reintentar.',
           ),
           ResultadoAutenticacion(autenticado: true),
         ],
@@ -306,7 +314,8 @@ void main() {
       tester,
     ) async {
       SharedPreferences.setMockInitialValues({});
-      final client = MockClient((_) async => http.Response(localHistoryJson, 200));
+      final client =
+          MockClient((_) async => http.Response(localHistoryJson, 200));
       final service = LoteriaService(
         client: client,
         bundle: _FakeAssetBundle(localHistoryJson),
@@ -321,6 +330,24 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(
+        tester
+            .widget<DropdownButton<int>>(
+              find.byType(DropdownButton<int>).first,
+            )
+            .value,
+        isNull,
+      );
+      await tester.tap(find.text('GENERAR'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<DropdownButton<int>>(
+              find.byType(DropdownButton<int>).first,
+            )
+            .value,
+        isNotNull,
+      );
       await tester.tap(find.text('GUARDAR'));
       await tester.pumpAndSettle();
 
@@ -329,6 +356,34 @@ void main() {
 
       expect(find.text('Combinaciones guardadas'), findsOneWidget);
       expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+      expect(find.textContaining('Pendiente'), findsOneWidget);
+    });
+
+    testWidgets(
+        'muestra premio cuando el primer premio coincide después del guardado',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CombinacionesGuardadasScreen(
+            combinaciones: const ['79584'],
+            fechasGuardado: const {
+              '79584': '2026-12-01T10:00:00.000',
+            },
+            historial: [
+              Sorteo(
+                DateTime(2026, 12, 12),
+                '79584',
+                tipo: 'Sorteo de Sábado',
+              ),
+            ],
+            onEliminar: (_) async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('PREMIO'), findsOneWidget);
+      expect(find.textContaining('12/12/2026'), findsOneWidget);
     });
   });
 }

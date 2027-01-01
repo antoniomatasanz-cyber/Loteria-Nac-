@@ -34,7 +34,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late final LoteriaService _loteriaService;
   late final SeguridadService _seguridadService;
 
-  List<int> digitos = List.filled(5, 0);
+  List<int?> digitos = List<int?>.filled(5, null);
   List<bool> bloqueados = List.filled(5, false);
   int diasFiltro = 7;
   int _paginaSeleccionada = 0;
@@ -54,6 +54,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String? _errorAutenticacion;
   String? _errorSeguridad;
   List<String> combinacionesGuardadas = [];
+  Map<String, String> fechasGuardado = {};
 
   List<Sorteo> historial = [
     Sorteo(
@@ -84,7 +85,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _loteriaService = widget.loteriaService ?? LoteriaService();
     _seguridadService = widget.seguridadService ?? SeguridadService();
     WidgetsBinding.instance.addObserver(this);
-    generarNumero();
     cargarDatos();
     _cargarDatosLocales();
   }
@@ -124,6 +124,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (!mounted) return;
       setState(() {
         combinacionesGuardadas = datos.combinacionesGuardadas;
+        fechasGuardado = datos.fechasGuardado;
         _seguridadCargando = false;
       });
       await _autenticarConHuella();
@@ -169,10 +170,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       numero,
       ...combinacionesGuardadas,
     ].take(SeguridadService.maxCombinacionesGuardadas).toList();
+    final nuevasFechas = Map<String, String>.from(fechasGuardado)
+      ..[numero] = DateTime.now().toIso8601String();
     try {
-      await _seguridadService.guardarCombinaciones(actualizadas);
+      await _seguridadService.guardarCombinacionesConFechas(
+        actualizadas,
+        nuevasFechas,
+      );
       if (!mounted) return;
-      setState(() => combinacionesGuardadas = actualizadas);
+      setState(() {
+        combinacionesGuardadas = actualizadas;
+        fechasGuardado = nuevasFechas;
+      });
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('Combinación $numero guardada.')));
@@ -187,8 +196,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _eliminarCombinacion(String numero) async {
     final actualizadas = List<String>.from(combinacionesGuardadas)
       ..remove(numero);
-    await _seguridadService.guardarCombinaciones(actualizadas);
-    if (mounted) setState(() => combinacionesGuardadas = actualizadas);
+    final nuevasFechas = Map<String, String>.from(fechasGuardado)
+      ..remove(numero);
+    await _seguridadService.guardarCombinacionesConFechas(
+      actualizadas,
+      nuevasFechas,
+    );
+    if (mounted) {
+      setState(() {
+        combinacionesGuardadas = actualizadas;
+        fechasGuardado = nuevasFechas;
+      });
+    }
   }
 
   Future<void> _abrirCombinacionesGuardadas() {
@@ -196,6 +215,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       MaterialPageRoute<void>(
         builder: (_) => CombinacionesGuardadasScreen(
           combinaciones: List<String>.from(combinacionesGuardadas),
+          fechasGuardado: Map<String, String>.from(fechasGuardado),
+          historial: List<Sorteo>.from(historial),
           onEliminar: _eliminarCombinacion,
         ),
       ),
@@ -252,6 +273,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void toggleBloqueo(int index) {
     final totalBloqueados = bloqueados.where((b) => b).length;
     setState(() {
+      if (digitos[index] == null && !bloqueados[index]) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Genera un número antes de fijar un dígito'),
+          ),
+        );
+        return;
+      }
       if (bloqueados[index]) {
         bloqueados[index] = false;
       } else if (totalBloqueados < 3) {
@@ -298,7 +327,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
 
     final stats = LoteriaService.calcularEstadisticas(historial, diasFiltro);
-    final numeroActual = digitos.join();
+    final numeroActual =
+        digitos.every((digito) => digito != null) ? digitos.join() : '';
     final historialOrdenado = List<Sorteo>.from(historial)
       ..sort((a, b) => b.fecha.compareTo(a.fecha));
 
